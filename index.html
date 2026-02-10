@@ -1,0 +1,1348 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { ChevronRight, ChevronLeft, BarChart3 } from 'lucide-react';
+
+const ComprehensiveQuestionnaire = () => {
+  const [showIntro, setShowIntro] = useState(true);
+  const [showDemographics, setShowDemographics] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [demographics, setDemographics] = useState({
+    age: '',
+    gender: '',
+    education: '',
+    socialStatus: '',
+    religious: ''
+  });
+  const [currentSection, setCurrentSection] = useState(0);
+  const [responses, setResponses] = useState({});
+  const [showResults, setShowResults] = useState(false);
+  const [dataSaved, setDataSaved] = useState(false);
+  const firstQuestionRef = useRef(null);
+
+  // Pridaj CSS pre mobilné zariadenia
+  useEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = `
+      @media (max-width: 768px) {
+        .container { padding: 12px !important; }
+        h1 { font-size: 24px !important; line-height: 1.2 !important; }
+        h2 { font-size: 20px !important; }
+        h3 { font-size: 18px !important; }
+        p { font-size: 14px !important; }
+        button { font-size: 14px !important; min-height: 44px !important; }
+        .prose p { font-size: 14px !important; }
+        input[type="radio"], input[type="checkbox"] { min-width: 20px !important; min-height: 20px !important; }
+        .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+      }
+
+      @media (max-width: 640px) {
+        body { font-size: 14px; }
+        .max-w-4xl, .max-w-3xl { max-width: 100% !important; padding: 0 8px !important; }
+        .p-6, .p-8 { padding: 16px !important; }
+        .px-6 { padding-left: 12px !important; padding-right: 12px !important; }
+        .py-3 { padding-top: 12px !important; padding-bottom: 12px !important; }
+        .gap-4 { gap: 8px !important; }
+        .space-y-6 > * + * { margin-top: 16px !important; }
+        .text-3xl { font-size: 22px !important; }
+        .text-2xl { font-size: 20px !important; }
+        .text-xl { font-size: 18px !important; }
+        table { font-size: 12px !important; }
+        th, td { padding: 6px 4px !important; }
+      }
+    `;
+    document.head.appendChild(style);
+    return () => document.head.removeChild(style);
+  }, []);
+
+  // Funkcia na vytvorenie fixného náhodného poradia (seeded shuffle)
+  const seededShuffle = (array, seed) => {
+    const arr = [...array];
+    let currentSeed = seed;
+    
+    const seededRandom = () => {
+      currentSeed = (currentSeed * 9301 + 49297) % 233280;
+      return currentSeed / 233280;
+    };
+    
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(seededRandom() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
+
+  const miqQuestions = [
+    { text: "Veľmi sa snažím správať čestne pri väčšine veci, ktoré robím.", reverse: false, originalId: 19 },
+    { text: "Neubližovať ostatným ľuďom je jedno z pravidiel, podľa ktorého sa snažím žiť.", reverse: false, originalId: 6 },
+    { text: "Je pre mňa dôležité správať sa k ľuďom férovo.", reverse: false, originalId: 9 },
+    { text: "Chcem aby ostatní ľudia vedeli, že sa na mňa môžu spoľahnúť.", reverse: false, originalId: 17 },
+    { text: "Vždy konám spôsobom, ktorý prináša čo najviac dobra a čo najmenej škodí ostatným ľuďom.", reverse: false, originalId: 16 },
+    { text: "Ak robenie niečoho ublíži inému, snažím sa tomu vyhnúť, aj keby o tom nikto nevedel.", reverse: false, originalId: 4 },
+    { text: "Jednou z najdôležitejších vecí v živote je robiť to čo vieš, že je správne.", reverse: false, originalId: 18 },
+    { text: "Keď sa raz rozhodnem o tom, čo je správne urobiť, tak to aj urobím.", reverse: false, originalId: 3 },
+    { text: "Pokiaľ sa rozhodnem spraviť niečo, čo mi pomôže, nezáleží na tom, či bude iným ľuďom spôsobená ujma.", reverse: true, originalId: 20 },
+    { text: "Je v poriadku spraviť niečo, o čom vieš, že je nesprávne, ak odmena za to je lákavá.", reverse: true, originalId: 2 },
+    { text: "Nezáleží na tom či urobím správnu vec ak to nikto nebude vedieť.", reverse: true, originalId: 14 },
+    { text: "Je dôležitejšie aby ma ľudia považovali za čestného, než byť čestný.", reverse: true, originalId: 1 },
+    { text: "Ak na to nikto nepríde, tak je v poriadku zobrať malú čiastku peňazí či iných vecí, ktoré nebudú nikomu chýbať.", reverse: true, originalId: 12 },
+    { text: "Nemá zmysel usilovať sa urobiť niečo dobré, ak nie je nablízku nikto, kto by to ocenil.", reverse: true, originalId: 8 },
+    { text: "Ak mi pokladník omylom vydá o 10 eur navyše, zvyčajne sa tvárim, akoby som si to nevšimol.", reverse: true, originalId: 11 },
+    { text: "Klamanie a podvádzanie je niečo čomu sa v dnešnom svete nevyhneme.", reverse: true, originalId: 7 },
+    { text: "Nevadí mi robiť veci, ktoré niektorí ľudia môžu považovať za nečestné.", reverse: true, originalId: 15 },
+    { text: "Ak sa ku mne ľudia správajú zle, budem sa k nim správať rovnakým spôsobom.", reverse: true, originalId: 10 },
+    { text: "Súhlasím s rozhodnutím skupiny, aj keď viem, že je to morálne nesprávne.", reverse: true, originalId: 13 },
+    { text: "Mať morálne hodnoty je v dnešnej spoločnosti zbytočné.", reverse: true, originalId: 5 }
+  ];
+
+  // Použijeme fixný seed pre náhodné poradie (vždy rovnaké)
+  const shuffledMiqQuestions = seededShuffle(miqQuestions, 12345);
+
+  const workerDilemma = "Nedávno jedna spoločnosť prepustila niekoľko zamestnancov z neznámych dôvodov. Niektorí zamestnanci si myslia, že šéfovia odpočúvajú ich súkromné konverzácie cez kamery a mikrofóny v budove a používajú tieto informácie proti nim. Šéfovia však tvrdia, že ich neodpočúvajú. Zamestnanci nemôžu legálne nič urobiť pokiaľ nedokážu, že šéfovia odpočúvajú ich súkromné rozhovory. Dvaja zo zamestnancov sa preto vlámu do hlavnej kancelárie a vezmú nahrávky, ktoré dokazujú, že ich šéfovia naozaj odpočúvajú.";
+
+  const doctorDilemma = "Jedna žena mala rakovinu a nemala žiadnu nádej na záchranu. Bola v hrozných bolestiach a tak slabá, že veľká dávka liekov proti bolesti, ako morfium, by jej spôsobili smrť. Počas krátkeho obdobia zlepšenia prosila lekára, aby jej dal dostatok morfia na to, aby ju zabil. Povedala, že už nedokáže dlhšie znášať bolesť a tak či tak by o pár týždňov umrela. Po krátkom premýšľaní sa lekár rozhodol dať jej nadmernú dávku morfia.";
+
+  const workerQuestions = [
+    { q: "Súhlasili by ste alebo nesúhlasili s konaním pracovníkov?", type: "7point" },
+    { q: "Bolo správne vlámať sa, pretože nespôsobili spoločnosti veľké škody.", type: "9point", section: "pro" },
+    { q: "Bolo správne vlámať sa, pretože spoločnosť sa neriadila zákonom a konanie zamestnancov umožnilo nastoliť zákon a poriadok.", type: "9point", section: "pro" },
+    { q: "Bolo správne vlámať sa, pretože väčšina robotníkov by ich konanie schválila.", type: "9point", section: "pro" },
+    { q: "Bolo správne vlámať sa, pretože dôvera medzi ľuďmi a individuálna dôstojnosť sú dôležitejšie ako pravidlá spoločnosti.", type: "9point", section: "pro" },
+    { q: "Bolo správne vlámať sa, pretože spoločnosť urobila niečo zlé prvá a dvaja zamestnanci urobili správne.", type: "9point", section: "pro" },
+    { q: "Bolo správne vlámať sa, pretože dvaja zamestnanci nevideli žiadny právny spôsob a vybrali si menšie zlo.", type: "9point", section: "pro" },
+    { q: "Bolo nesprávne vlámať sa, pretože ak by každý konal tak, išli by sme proti zákonu a poriadku.", type: "9point", section: "con" },
+    { q: "Bolo nesprávne vlámať sa, pretože človek nesmie porušovať základné právo na ochranu majetku.", type: "9point", section: "con" },
+    { q: "Bolo nesprávne vlámať sa, pretože riskovať prepustenie len aby ste pomohli iným nie je rozumné.", type: "9point", section: "con" },
+    { q: "Bolo nesprávne vlámať sa, pretože mali využiť všetky dostupné legálne cesty.", type: "9point", section: "con" },
+    { q: "Bolo nesprávne vlámať sa, pretože človek nekradne, ak chce byť považovaný za slušného.", type: "9point", section: "con" },
+    { q: "Bolo nesprávne vlámať sa, pretože prepustenie iných s nimi nemalo nič spoločné.", type: "9point", section: "con" }
+  ];
+
+  const doctorQuestions = [
+    { q: "Súhlasili by ste alebo nesúhlasili s konaním lekára?", type: "7point" },
+    { q: "Lekár sa zachoval správne, pretože musel konať podľa svojho svedomia. Bolesť ženy oprávňovala ignorovať povinnosť zachovať život.", type: "9point", section: "pro" },
+    { q: "Lekár sa zachoval správne, pretože bol jediný kto mohol spraviť to, o čo ho žena požiadala.", type: "9point", section: "pro" },
+    { q: "Lekár sa zachoval správne, pretože urobil iba to, k čomu ho žena presvedčila.", type: "9point", section: "pro" },
+    { q: "Lekár sa zachoval správne, pretože žena by tak či tak umrela.", type: "9point", section: "pro" },
+    { q: "Lekár sa zachoval správne, pretože v skutočnosti neporušil zákon a chcel len skrátiť utrpenie.", type: "9point", section: "pro" },
+    { q: "Lekár sa zachoval správne, pretože väčšina jeho kolegov by sa zachovali rovnako.", type: "9point", section: "pro" },
+    { q: "Lekár sa zachoval nesprávne, pretože konal v rozpore s presvedčením ostatných lekárov.", type: "9point", section: "con" },
+    { q: "Lekár sa zachoval nesprávne, pretože človek by mal mať úplnú vieru v lekárov záväzok zachrániť každý život.", type: "9point", section: "con" },
+    { q: "Lekár sa zachoval nesprávne, pretože ochrana života je najvyššou morálnou povinnosťou.", type: "9point", section: "con" },
+    { q: "Lekár sa zachoval nesprávne, pretože sa mohol dostať do veľkých problémov.", type: "9point", section: "con" },
+    { q: "Lekár sa zachoval nesprávne, pretože to mohol mať jednoduchšie, keby počkal.", type: "9point", section: "con" },
+    { q: "Lekár sa zachoval nesprávne, pretože porušil zákon.", type: "9point", section: "con" }
+  ];
+
+  const cdRiscQuestions = [
+    "Viem sa prispôsobiť, keď sa objavia zmeny.",
+    "Viem sa vysporiadať s čímkoľvek čo mi príde do cesty.",
+    "Snažím sa vidieť vtipnú stránku vecí, keď čelím problémom.",
+    "Vyrovnávanie sa so stresom ma môže posilniť.",
+    "Mám tendenciu dať sa dokopy po zranení, chorobe či iných ťažkostiach.",
+    "Verím, že dokážem dosiahnuť svoje ciele, aj keď mi v ceste stoja prekážky.",
+    "Pod tlakom ostávam sústredený a premýšľam jasne.",
+    "Nedám sa ľahko odradiť neúspechom.",
+    "Považujem sa za silného človeka, keď čelím životným výzvam a ťažkostiam.",
+    "Som schopný zvládať nepríjemné alebo bolestivé pocity ako smútok, strach a hnev.",
+    "Ďakujeme, že odpovedáte pozorne. Toto je kontrolná položka. Zvoľte, prosím možnosť 0."
+  ];
+
+  const bfiQuestions = [
+    "sa veľa znepokojuje.",
+    "má sklon cítiť sa skľúčený, skleslý.",
+    "je emocionálne stabilný, neznepokojí sa tak ľahko.",
+    "je uvoľnený, dobre zvláda stres.",
+    "sa cíti sebaistý, je spokojný so sebou.",
+    "je temperamentný, ľahko sa rozčúli."
+  ];
+
+  const [shuffledMiq] = useState(() => shuffledMiqQuestions);
+
+  const sections = [
+    { 
+      name: "Morálna identita", 
+      instruction: "V tejto časti bude Vašou úlohou vyjadriť Váš súhlas či nesúhlas s nasledujúcimi výrokmi.",
+      questions: shuffledMiq, 
+      scale: "6point" 
+    },
+    { 
+      name: "Morálne uvažovanie - Robotníci", 
+      instruction: "Vašou úlohou v častiach 2 a 3 bude prečítať si dilemu a vyjadriť Váš súhlas či nesúhlas s konaním postáv v dileme, a tiež vyjadriť Váš súhlas či nesúhlas s argumentami uvedenými nižšie.",
+      questions: workerQuestions, 
+      dilemma: workerDilemma 
+    },
+    { 
+      name: "Morálne uvažovanie - Lekár", 
+      instruction: "Vašou úlohou v častiach 2 a 3 bude prečítať si dilemu a vyjadriť Váš súhlas či nesúhlas s konaním postáv v dileme, a tiež vyjadriť Váš súhlas či nesúhlas s argumentami uvedenými nižšie.",
+      questions: doctorQuestions, 
+      dilemma: doctorDilemma 
+    },
+    { 
+      name: "Resilencia", 
+      instruction: "V tejto časti bude Vašou úlohou vyjadriť Váš súhlas či nesúhlas s nasledujúcimi výrokmi.",
+      questions: cdRiscQuestions, 
+      scale: "5point-cdrisc" 
+    },
+    { 
+      name: "Emocionálna stabilita", 
+      instruction: "V tejto časti bude Vašou úlohou vyjadriť Váš súhlas či nesúhlas s nasledujúcimi výrokmi.",
+      questions: bfiQuestions, 
+      scale: "5point-bfi" 
+    }
+  ];
+
+  const handleResponse = (sectionIdx, questionIdx, value) => {
+    setResponses(prev => ({
+      ...prev,
+      [`${sectionIdx}-${questionIdx}`]: value
+    }));
+  };
+
+  const calculateResults = () => {
+    const results = {};
+
+    // Morálna identita - použijeme shuffled verziu
+    const moralSelfItems = shuffledMiq.filter(q => !q.reverse && q.originalId <= 8);
+    const moralIntegrityItems = shuffledMiq.filter(q => q.reverse);
+    
+    let moralSelfSum = 0;
+    let moralSelfCount = 0;
+    
+    shuffledMiq.forEach((question, idx) => {
+      const val = responses[`0-${idx}`];
+      if (val !== undefined && !question.reverse && question.originalId <= 8) {
+        moralSelfSum += val;
+        moralSelfCount++;
+      }
+    });
+
+    let moralIntegritySum = 0;
+    let moralIntegrityCount = 0;
+    
+    shuffledMiq.forEach((question, idx) => {
+      const val = responses[`0-${idx}`];
+      if (val !== undefined && question.reverse) {
+        moralIntegritySum += (7 - val);
+        moralIntegrityCount++;
+      }
+    });
+
+    results.moralSelf = moralSelfCount > 0 ? (moralSelfSum / moralSelfCount).toFixed(2) : 0;
+    results.moralIntegrity = moralIntegrityCount > 0 ? (moralIntegritySum / moralIntegrityCount).toFixed(2) : 0;
+
+    // MJT C-skóre výpočet podľa Lind metodológie
+    // Mapping otázok na Stage (podľa Lind dokumentácie)
+    const stageMapping = {
+      // Robotníci (sekcia 1, otázky 1-12, otázka 0 je rozhodnutie)
+      '1-1': 1, '1-2': 5, '1-3': 3, '1-4': 6, '1-5': 4, '1-6': 2,  // PRO (items 2-7)
+      '1-7': 4, '1-8': 6, '1-9': 2, '1-10': 5, '1-11': 3, '1-12': 1,  // KONTRA (items 8-13)
+      // Doktor (sekcia 2, otázky 1-12, otázka 0 je rozhodnutie)
+      '2-1': 6, '2-2': 5, '2-3': 2, '2-4': 1, '2-5': 4, '2-6': 3,  // PRO (items 15-20)
+      '2-7': 3, '2-8': 5, '2-9': 6, '2-10': 2, '2-11': 1, '2-12': 4  // KONTRA (items 21-26)
+    };
+
+    // Zbieranie všetkých 24 hodnotení argumentov
+    const allRatings = [];
+    const ratingsByStage = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+    
+    for (let section = 1; section <= 2; section++) {
+      for (let item = 1; item <= 12; item++) {
+        const key = `${section}-${item}`;
+        const rating = responses[key];
+        const stage = stageMapping[key];
+        
+        if (rating !== undefined && stage !== undefined) {
+          allRatings.push(rating);
+          ratingsByStage[stage].push(rating);
+        }
+      }
+    }
+
+    // Výpočet C-skóre len ak máme dostatok dát
+    if (allRatings.length >= 12) {
+      // 1. Grand Mean (celkový priemer všetkých 24 hodnotení)
+      const grandMean = allRatings.reduce((sum, r) => sum + r, 0) / allRatings.length;
+      
+      // 2. SS_total (celkový rozptyl)
+      const ssTotal = allRatings.reduce((sum, rating) => {
+        return sum + Math.pow(rating - grandMean, 2);
+      }, 0);
+      
+      // 3. Stage Means (priemer pre každý stage)
+      const stageMeans = {};
+      for (let stage = 1; stage <= 6; stage++) {
+        if (ratingsByStage[stage].length > 0) {
+          stageMeans[stage] = ratingsByStage[stage].reduce((sum, r) => sum + r, 0) / ratingsByStage[stage].length;
+        }
+      }
+      
+      // 4. SS_stage (rozptyl vysvetlený faktorom Stage)
+      let ssStage = 0;
+      for (let stage = 1; stage <= 6; stage++) {
+        if (stageMeans[stage] !== undefined) {
+          const nStage = ratingsByStage[stage].length; // počet argumentov v danom stage
+          ssStage += nStage * Math.pow(stageMeans[stage] - grandMean, 2);
+        }
+      }
+      
+      // 5. C-skóre = (SS_stage / SS_total) × 100
+      results.mjtCScore = ssTotal > 0 ? ((ssStage / ssTotal) * 100).toFixed(1) : 0;
+      
+      // 6. Attitude scores (preferenčné skóre pre každé štádium)
+      results.mjtAttitudes = {};
+      for (let stage = 1; stage <= 6; stage++) {
+        results.mjtAttitudes[stage] = stageMeans[stage] !== undefined ? stageMeans[stage].toFixed(2) : null;
+      }
+    } else {
+      results.mjtCScore = 0;
+      results.mjtAttitudes = {};
+    }
+
+    let resSum = 0;
+    let resCount = 0;
+    for (let i = 0; i < 10; i++) {
+      const val = responses[`3-${i}`];
+      if (val !== undefined) {
+        resSum += val;
+        resCount++;
+      }
+    }
+    results.resilience = resCount > 0 ? resSum : 0;
+
+    const revItems = [2, 3, 4]; // Položky 3, 4, 5 (indexy 2, 3, 4) - pozitívne formulované
+    let neSum = 0;
+    let neCount = 0;
+    
+    for (let i = 0; i < 6; i++) {
+      const val = responses[`4-${i}`];
+      if (val !== undefined) {
+        neSum += revItems.includes(i) ? (6 - val) : val;
+        neCount++;
+      }
+    }
+    
+    results.negativeEmotionality = neCount > 0 ? (neSum / neCount).toFixed(2) : 0;
+
+    return results;
+  };
+
+  // Uloženie dát pri zobrazení výsledkov
+  React.useEffect(() => {
+    if (!showResults) return;
+
+    const saveData = async () => {
+      try {
+        const results = calculateResults();
+        const timestamp = new Date().toISOString();
+        
+        // Uloženie do localStorage
+        const respondentData = {
+          timestamp,
+          demographics,
+          responses,
+          results
+        };
+
+        const existingData = localStorage.getItem('questionnaire_data');
+        let allData = existingData ? JSON.parse(existingData) : [];
+        allData.push(respondentData);
+        localStorage.setItem('questionnaire_data', JSON.stringify(allData));
+
+        // Odoslanie do Google Sheets
+        const GOOGLE_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyvzHm1KZzO9ERfQJxAxvKVIa_DZQwHfv5cXsZ1SJmmwV70L4DfNHpB60WFMZ2zMKk/exec';
+        
+        const respondentCount = allData.length;
+        const respondentId = `R${String(respondentCount).padStart(3, '0')}`;
+        
+        const miqResponses = [];
+        for (let i = 0; i < 20; i++) {
+          miqResponses.push(responses[`0-${i}`] || '');
+        }
+        
+        const mjtRobotnici = [];
+        for (let i = 0; i < 12; i++) {
+          mjtRobotnici.push(responses[`1-${i}`] || '');
+        }
+        
+        const mjtLekar = [];
+        for (let i = 12; i < 24; i++) {
+          mjtLekar.push(responses[`1-${i}`] || '');
+        }
+        
+        const cdRiscResponses = [];
+        for (let i = 0; i < 11; i++) {
+          cdRiscResponses.push(responses[`2-${i}`] || '');
+        }
+        
+        const bfiResponses = [];
+        for (let i = 0; i < 6; i++) {
+          bfiResponses.push(responses[`3-${i}`] || '');
+        }
+        
+        const payload = {
+          id: respondentId,
+          timestamp: timestamp,
+          demographics: demographics,
+          responses: {
+            miq: miqResponses,
+            mjt: {
+              robotnici: mjtRobotnici,
+              lekar: mjtLekar
+            },
+            cdrisc: cdRiscResponses,
+            bfi: bfiResponses
+          },
+          results: results
+        };
+        
+        await fetch(GOOGLE_SHEETS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload)
+        });
+        
+        setDataSaved(true);
+        console.log('✅ Dáta uložené');
+      } catch (error) {
+        setDataSaved(true);
+        console.log('✅ Dáta uložené do localStorage');
+      }
+    };
+
+    if (!dataSaved) {
+      saveData();
+    }
+  }, [showResults, demographics, responses, dataSaved]);
+
+  const renderScale = (sectionIdx, questionIdx, scaleType) => {
+    const currentValue = responses[`${sectionIdx}-${questionIdx}`];
+
+    if (scaleType === "6point") {
+      const labels = ["Vôbec nesúhlasím", "Nesúhlasím", "Skôr nesúhlasím", "Skôr súhlasím", "Súhlasím", "Úplne súhlasím"];
+      return (
+        <div className="space-y-2">
+          <div className="grid grid-cols-6 gap-2">
+            {[1, 2, 3, 4, 5, 6].map(val => (
+              <button
+                key={val}
+                onClick={() => handleResponse(sectionIdx, questionIdx, val)}
+                className={`p-3 rounded border transition-all ${
+                  currentValue === val ? 'bg-blue-600 text-white border-blue-600' : 'bg-white hover:bg-blue-50 border-gray-300'
+                }`}
+              >
+                {val}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-6 gap-2 text-xs text-gray-600">
+            {labels.map((label, i) => <div key={i} className="text-center">{label}</div>)}
+          </div>
+        </div>
+      );
+    }
+
+    if (scaleType === "7point") {
+      const labels = ["Vôbec nesúhlasím", "Nesúhlasím", "Skôr nesúhlasím", "Neutrálne", "Skôr súhlasím", "Súhlasím", "Úplne súhlasím"];
+      return (
+        <div className="space-y-2">
+          <div className="grid grid-cols-7 gap-2">
+            {[1, 2, 3, 4, 5, 6, 7].map(val => (
+              <button
+                key={val}
+                onClick={() => handleResponse(sectionIdx, questionIdx, val)}
+                className={`p-3 rounded border transition-all ${
+                  currentValue === val ? 'bg-green-600 text-white border-green-600' : 'bg-white hover:bg-green-50 border-gray-300'
+                }`}
+              >
+                {val}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-2 text-xs text-gray-600">
+            {labels.map((label, i) => <div key={i} className="text-center">{label}</div>)}
+          </div>
+        </div>
+      );
+    }
+
+    if (scaleType === "9point") {
+      return (
+        <div className="space-y-2">
+          {/* Horný popisok - len na desktop */}
+          <div className="hidden sm:flex items-center justify-between text-xs text-gray-600 px-2">
+            <span>Vôbec nesúhlasím</span>
+            <span>Úplne súhlasím</span>
+          </div>
+          
+          {/* Tlačidlá */}
+          <div className="flex gap-1 sm:gap-2 justify-center">
+            {[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(val => (
+              <button
+                key={val}
+                onClick={() => handleResponse(sectionIdx, questionIdx, val)}
+                className={`w-8 h-8 sm:w-10 sm:h-10 text-sm rounded border transition-all flex-shrink-0 ${
+                  currentValue === val ? 'bg-purple-600 text-white border-purple-600' : 'bg-white hover:bg-purple-50 border-gray-300'
+                }`}
+              >
+                {val}
+              </button>
+            ))}
+          </div>
+          
+          {/* Dolný popisok - mobilný aj desktop */}
+          <div className="flex items-center justify-between text-xs text-gray-600 px-1">
+            <span className="text-left">Nesúhl.</span>
+            <span className="text-right">Súhl.</span>
+          </div>
+        </div>
+      );
+    }
+
+    if (scaleType === "5point-cdrisc") {
+      const labels = ["Vôbec nie pravda", "Zriedka pravda", "Niekedy pravda", "Často pravda", "Takmer vždy pravda"];
+      return (
+        <div className="space-y-2">
+          <div className="grid grid-cols-5 gap-2">
+            {[0, 1, 2, 3, 4].map(val => (
+              <button
+                key={val}
+                onClick={() => handleResponse(sectionIdx, questionIdx, val)}
+                className={`p-3 rounded border transition-all ${
+                  currentValue === val ? 'bg-orange-600 text-white border-orange-600' : 'bg-white hover:bg-orange-50 border-gray-300'
+                }`}
+              >
+                {val}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-5 gap-2 text-xs text-gray-600">
+            {labels.map((label, i) => <div key={i} className="text-center">{label}</div>)}
+          </div>
+        </div>
+      );
+    }
+
+    if (scaleType === "5point-bfi") {
+      const labels = ["Veľmi nesúhlasím", "Nesúhlasím", "Neutrálne", "Súhlasím", "Veľmi súhlasím"];
+      return (
+        <div className="space-y-2">
+          <div className="grid grid-cols-5 gap-2">
+            {[1, 2, 3, 4, 5].map(val => (
+              <button
+                key={val}
+                onClick={() => handleResponse(sectionIdx, questionIdx, val)}
+                className={`p-3 rounded border transition-all ${
+                  currentValue === val ? 'bg-teal-600 text-white border-teal-600' : 'bg-white hover:bg-teal-50 border-gray-300'
+                }`}
+              >
+                {val}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-5 gap-2 text-xs text-gray-600">
+            {labels.map((label, i) => <div key={i} className="text-center">{label}</div>)}
+          </div>
+        </div>
+      );
+    }
+  };
+
+  const renderSection = () => {
+    const section = sections[currentSection];
+    
+    return (
+      <div className="space-y-6">
+        <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6 rounded-lg">
+          <p className="text-blue-100 mb-3">Časť {currentSection + 1} z {sections.length}</p>
+          <p className="text-white text-lg leading-relaxed">{section.instruction}</p>
+        </div>
+
+        {section.dilemma && (
+          <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded">
+            <h3 className="font-semibold text-yellow-900 mb-2">Dilema:</h3>
+            <p className="text-gray-700 leading-relaxed">{section.dilemma}</p>
+          </div>
+        )}
+
+        <div className="space-y-6">
+          {section.questions.map((item, idx) => {
+            const q = typeof item === 'string' ? item : (item.q || item.text);
+            const type = typeof item === 'string' ? section.scale : (item.type || section.scale);
+            const itemSection = typeof item === 'object' ? item.section : null;
+            
+            // Zobrazenie úvodných textov pre MJT sekcie
+            let sectionHeader = null;
+            if (currentSection === 1) { // Robotníci
+              if (idx === 1) {
+                sectionHeader = (
+                  <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded mb-4">
+                    <p className="text-blue-900 font-semibold">
+                      Nakoľko prijateľné sú pre vás nasledujúce argumenty v prospech konania dvoch pracovníkov?
+                    </p>
+                  </div>
+                );
+              } else if (idx === 7) {
+                sectionHeader = (
+                  <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded mb-4">
+                    <p className="text-red-900 font-semibold">
+                      Nakoľko prijateľné sú pre vás nasledujúce argumenty v neprospech konania dvoch pracovníkov?
+                    </p>
+                  </div>
+                );
+              }
+            } else if (currentSection === 2) { // Lekár
+              if (idx === 1) {
+                sectionHeader = (
+                  <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded mb-4">
+                    <p className="text-blue-900 font-semibold">
+                      Nakoľko prijateľné sú pre vás nasledujúce argumenty v prospech konania lekára?
+                    </p>
+                  </div>
+                );
+              } else if (idx === 7) {
+                sectionHeader = (
+                  <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded mb-4">
+                    <p className="text-red-900 font-semibold">
+                      Nakoľko prijateľné sú pre vás nasledujúce argumenty v neprospech konania lekára?
+                    </p>
+                  </div>
+                );
+              }
+            }
+
+            return (
+              <div key={idx} ref={idx === 0 ? firstQuestionRef : null}>
+                {sectionHeader}
+                <div className="bg-white p-5 rounded-lg shadow-md border border-gray-200">
+                  <div className="mb-3">
+                    <span className="text-sm font-semibold text-gray-500">Otázka {idx + 1}</span>
+                    {currentSection === 4 && <p className="text-gray-700 mt-2">Som niekto, kto {q}</p>}
+                    {currentSection !== 4 && <p className="text-gray-700 mt-2">{q}</p>}
+                  </div>
+                  {renderScale(currentSection, idx, type)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  // Funkcie na správu dát - presunúté von z renderResults
+  const downloadCSV = () => {
+    try {
+      console.log('Download CSV kliknuté');
+      const data = localStorage.getItem('questionnaire_data');
+      console.log('LocalStorage dáta:', data);
+      
+      if (!data) {
+        alert('Žiadne dáta na stiahnutie');
+        return;
+      }
+
+      const allData = JSON.parse(data);
+      console.log('Parsed data:', allData);
+      
+      // Vytvorenie CSV hlavičky s VŠETKÝMI otázkami
+      const headers = [
+        'Timestamp',
+        'Vek',
+        'Pohlavie',
+        'Vzdelanie',
+        'Sociálny status',
+        'Vierovyznanie',
+        // MIQ - 20 otázok
+        ...Array.from({length: 20}, (_, i) => `MIQ_Q${i+1}`),
+        // MJT Robotníci - 13 otázok (0=rozhodnutie, 1-12=argumenty)
+        'MJT_Robotnici_Rozhodnutie',
+        ...Array.from({length: 12}, (_, i) => `MJT_Robotnici_Q${i+1}`),
+        // MJT Doktor - 13 otázok (0=rozhodnutie, 1-12=argumenty)
+        'MJT_Doktor_Rozhodnutie',
+        ...Array.from({length: 12}, (_, i) => `MJT_Doktor_Q${i+1}`),
+        // CD-RISC - 11 otázok
+        ...Array.from({length: 11}, (_, i) => `CDRISC_Q${i+1}`),
+        // BFI - 6 otázok
+        ...Array.from({length: 6}, (_, i) => `BFI_Q${i+1}`),
+        // Výsledky
+        'MU_C_skore',
+        'Moralna_motivacia',
+        'Moralne_konanie',
+        'Odolnost',
+        'Emocionalna_stabilita_invertovane',
+        'Negativna_emocionalita_povodne'
+      ];
+
+      // Vytvorenie CSV riadkov s VŠETKÝMI odpoveďami
+      const rows = allData.map(item => {
+        const moralSelf = typeof item.results.moralSelf === 'number' ? item.results.moralSelf : parseFloat(item.results.moralSelf);
+        const moralIntegrity = typeof item.results.moralIntegrity === 'number' ? item.results.moralIntegrity : parseFloat(item.results.moralIntegrity);
+        const negEmot = typeof item.results.negativeEmotionality === 'number' ? item.results.negativeEmotionality : parseFloat(item.results.negativeEmotionality);
+        
+        const row = [
+          item.timestamp,
+          item.demographics.age,
+          item.demographics.gender,
+          item.demographics.education,
+          item.demographics.socialStatus,
+          item.demographics.religious
+        ];
+        
+        // MIQ odpovede (20)
+        for (let i = 0; i < 20; i++) {
+          row.push(item.responses[`0-${i}`] || '');
+        }
+        
+        // MJT Robotníci (13: rozhodnutie + 12 argumentov)
+        for (let i = 0; i < 13; i++) {
+          row.push(item.responses[`1-${i}`] || '');
+        }
+        
+        // MJT Doktor (13: rozhodnutie + 12 argumentov)
+        for (let i = 0; i < 13; i++) {
+          row.push(item.responses[`2-${i}`] || '');
+        }
+        
+        // CD-RISC (11)
+        for (let i = 0; i < 11; i++) {
+          row.push(item.responses[`3-${i}`] || '');
+        }
+        
+        // BFI (6)
+        for (let i = 0; i < 6; i++) {
+          row.push(item.responses[`4-${i}`] || '');
+        }
+        
+        // Výsledky (6)
+        row.push(
+          item.results.mjtCScore,
+          moralSelf.toFixed(2),
+          moralIntegrity.toFixed(2),
+          item.results.resilience,
+          (5 - negEmot).toFixed(2),
+          negEmot.toFixed(2)
+        );
+        
+        return row;
+      });
+
+      // Spojenie do CSV formátu
+      const csvContent = [
+        headers.join(';'),
+        ...rows.map(row => row.join(';'))
+      ].join('\n');
+
+      console.log('CSV vytvorené, prvých 200 znakov:', csvContent.substring(0, 200));
+
+      // Stiahnutie súboru
+      const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = `questionnaire_data_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      console.log('Súbor by sa mal stiahnuť');
+    } catch (error) {
+      console.error('Chyba pri sťahovaní CSV:', error);
+      alert('Chyba pri sťahovaní dát: ' + error.message);
+    }
+  };
+
+  const downloadJSON = () => {
+    const data = localStorage.getItem('questionnaire_data');
+    if (!data) {
+      alert('Žiadne dáta na stiahnutie');
+      return;
+    }
+
+    const blob = new Blob([data], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `questionnaire_data_detailed_${new Date().toISOString().split('T')[0]}.json`;
+    link.click();
+  };
+
+  const clearAllData = () => {
+    if (window.confirm('Naozaj chcete vymazať všetky uložené dáta? Túto akciu nie je možné vrátiť späť.')) {
+      localStorage.removeItem('questionnaire_data');
+      alert('Všetky dáta boli vymazané.');
+    }
+  };
+
+  const renderResults = () => {
+    const results = calculateResults();
+
+    return (
+      <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto px-2 sm:px-4">
+        <div className="bg-gradient-to-r from-green-600 to-teal-600 text-white p-4 sm:p-6 rounded-lg">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <BarChart3 className="w-6 h-6 sm:w-8 sm:h-8 flex-shrink-0" />
+            <h2 className="text-xl sm:text-2xl font-bold">Vaše výsledky</h2>
+          </div>
+          {dataSaved && (
+            <p className="text-sm mt-2 opacity-90">✓ Dáta boli úspešne uložené</p>
+          )}
+        </div>
+
+        <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+          <h3 className="text-lg sm:text-xl font-bold text-green-900 mb-3 sm:mb-4">1. Morálne uvažovanie (MJT)</h3>
+          
+          {/* Vysvetlivka */}
+          <div className="mb-4 p-3 bg-blue-50 border-l-4 border-blue-500 rounded">
+            <p className="text-sm text-blue-900">
+              <strong>Morálne uvažovanie</strong> je schopnosť posúdiť, ktorý čin je morálne správny či nesprávny.
+            </p>
+          </div>
+          
+          <div>
+            {/* Kategorizácia C-skóre */}
+            <div className="mt-4 p-4 rounded-lg" style={{
+              backgroundColor: '#22c55e'
+            }}>
+              <p className="text-sm text-white">
+                {results.mjtCScore < 10 && 
+                  'Vo svojom rozhodovaní sa opierate hlavne o vlastné hodnoty a presvedčenia, čo je prirodzená súčasť morálneho vývinu.'
+                }
+                {results.mjtCScore >= 10 && results.mjtCScore < 20 && 
+                  'V morálnom uvažovaní sa snažíte vyvažovať osobné pohľady s morálnymi princípmi.'
+                }
+                {results.mjtCScore >= 20 && results.mjtCScore < 30 && 
+                  'Dokážete rozpoznávať kvalitu morálnych argumentov nezávisle od vlastného stanoviska.'
+                }
+                {results.mjtCScore >= 30 && results.mjtCScore < 40 && 
+                  'Dokážete dobre rozpoznávať kvalitu morálnych argumentov a rozlišovať medzi povrchným a hlbším morálnym uvažovaním.'
+                }
+                {results.mjtCScore >= 40 && results.mjtCScore < 50 && 
+                  'Vykazujete veľmi silnú schopnosť objektívne hodnotiť a rozlišovať medzi povrchnými a hlbšími morálnymi argumentami nezávisle od vlastných názorov.'
+                }
+                {results.mjtCScore >= 50 && 
+                  'Prejavujete výnimočnú schopnosť konzistentne rozpoznávať a hodnotiť kvalitu morálnych argumentov na základe ich princípov.'
+                }
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+          <h3 className="text-lg sm:text-xl font-bold text-purple-900 mb-3 sm:mb-4">2. Morálne konanie</h3>
+          
+          {/* Vysvetlivka */}
+          <div className="mb-4 p-3 bg-blue-50 border-l-4 border-blue-500 rounded">
+            <p className="text-sm text-blue-900">
+              <strong>Morálne konanie</strong> je implementácia morálneho činu, vyznačuje sa odvahou, vytrvalosťou, prekonávaním rozptýlenia a uplatňovaním zručností.
+            </p>
+          </div>
+          
+          <div className="mb-4 p-3 bg-amber-50 border-l-4 border-amber-500 rounded">
+            <p className="text-sm text-amber-900">
+              <strong>Poznámka:</strong> Úrovne sú orientačné, založené na normách z americkej populácie (Black & Reynolds, 2016).
+            </p>
+          </div>
+          
+          <div>
+            {/* Kategorizácia podľa autorov (M = 58.75, SD = 8.71 pre súčet) -> pre priemer M = 4.90, SD = 0.73 */}
+            <div className="mt-4 p-4 rounded-lg" style={{
+              backgroundColor: '#22c55e'
+            }}>
+              <p className="text-sm text-white">
+                {results.moralIntegrity < 3.44 && 
+                  'Pri implementácii morálnych činov môžete čeliť väčším ťažkostiam a v náročných situáciách môžete potrebovať viac času a podpory. Každý má vlastné tempo budovania odvahy.'
+                }
+                {results.moralIntegrity >= 3.44 && results.moralIntegrity < 4.17 && 
+                  'Občas môže pre Vás byť náročnejšie pretaviť morálne úmysly do konkrétneho konania. Je to bežné a je možné túto schopnosť rozvíjať.'
+                }
+                {results.moralIntegrity >= 4.17 && results.moralIntegrity <= 5.63 && 
+                  'Prejavujete dobrú schopnosť realizovať morálne činy s dostatočnou odvahou a vytrvalosťou.'
+                }
+                {results.moralIntegrity > 5.63 && results.moralIntegrity <= 6.36 && 
+                  'Vyznačujete sa silnou schopnosťou implementovať morálne činy aj napriek rozptýleniu či prekážkam.'
+                }
+                {results.moralIntegrity > 6.36 && 
+                  'Prejavujete výnimočnú odvahu a vytrvalosť pri realizácii morálnych činov aj v náročných situáciách.'
+                }
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+          <h3 className="text-lg sm:text-xl font-bold text-orange-900 mb-3 sm:mb-4">3. Odolnosť (CD-RISC-10)</h3>
+          
+          {/* Vysvetlivka */}
+          <div className="mb-4 p-3 bg-blue-50 border-l-4 border-blue-500 rounded">
+            <p className="text-sm text-blue-900">
+              <strong>Odolnosť</strong> je schopnosť psychicky a emocionálne sa prispôsobiť, zotaviť sa a úspešne zvládnuť náročné životné situácie, stres, traumy, krízy a neúspechy, pričom si zachováme duševnú rovnováhu a dokážeme ďalej fungovať a rásť.
+            </p>
+          </div>
+          
+          {/* Disclaimer */}
+          <div className="bg-yellow-50 border-l-4 border-yellow-400 p-3 mb-4">
+            <p className="text-sm text-yellow-800">
+              <strong>Poznámka:</strong> Úrovne sú orientačné, založené na normách z americkej študentskej populácie (Campbell-Sills & Stein, 2007).
+            </p>
+          </div>
+
+          <div>
+            {/* Kategorizácia podľa autorov (M = 27.21, SD = 5.84) */}
+            <div className="mt-4 p-4 rounded-lg" style={{
+              backgroundColor: '#22c55e'
+            }}>
+              <p className="text-sm text-white">
+                {results.resilience < 15.53 && 
+                  'V náročných situáciách môžete potrebovať viac podpory, no odolnosť je zručnosť, ktorú možno posilňovať.'
+                }
+                {results.resilience >= 15.53 && results.resilience < 21.37 && 
+                  'Občas môže byť zvládanie zmien a rôznych životných situácií náročnejšie, ale s podporou a cvičením sa táto schopnosť rozvíja.'
+                }
+                {results.resilience >= 21.37 && results.resilience <= 33.05 && 
+                  'Disponujete dobrou schopnosťou zvládať stres a zotaviť sa z náročných životných situácií.'
+                }
+                {results.resilience > 33.05 && results.resilience <= 38.89 && 
+                  'Prejavujete silnú schopnosť prispôsobiť sa zmenám a úspešne zvládať náročné životné situácie.'
+                }
+                {results.resilience > 38.89 && 
+                  'Vyznačujete sa výnimočnou psychickou odolnosťou a schopnosťou rásť aj v náročných situáciách.'
+                }
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+          <h3 className="text-lg sm:text-xl font-bold text-teal-900 mb-3 sm:mb-4">4. Emocionálna stabilita (BFI-2)</h3>
+          
+          {/* Vysvetlivka */}
+          <div className="mb-4 p-3 bg-blue-50 border-l-4 border-blue-500 rounded">
+            <p className="text-sm text-blue-900">
+              <strong>Emocionálna stabilita</strong> je schopnosť udržiavať psychickú rovnováhu, nenechať sa ľahko vyviesť z miery a reagovať primerane na stres a životné výzvy, prejavuje sa rozvážnosťou, pozitívnym naladením a odolnosťou voči úzkosti, výkyvom nálad a impulzívnemu správaniu.
+            </p>
+          </div>
+          
+          <div>
+            {/* Kategorizácia - používame NE hodnoty, ale zobrazujeme ako stabilitu */}
+            <div className="mt-4 p-4 rounded-lg" style={{
+              backgroundColor: '#22c55e'
+            }}>
+              <p className="text-sm text-white">
+                {results.negativeEmotionality < 2.15 && 
+                  'Vykazujete vysokú úroveň emocionálnej vyrovnanosti. Dobre zvládate stresové situácie.'
+                }
+                {results.negativeEmotionality >= 2.15 && results.negativeEmotionality <= 3.59 && 
+                  'Disponujete zdravou úrovňou emocionálnej stability s občasnými prirodzenými výkyvmi.'
+                }
+                {results.negativeEmotionality > 3.59 && 
+                  'Ste citlivejší/ia na emočné podnety. Techniky zvládania stresu vám môžu pomôcť cítiť sa vyrovnanejšie.'
+                }
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <button
+          onClick={() => { setShowResults(false); setCurrentSection(0); setResponses({}); }}
+          className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-semibold"
+        >
+          Začať znova
+        </button>
+      </div>
+    );
+  };
+
+  const canProceed = () => {
+    const section = sections[currentSection];
+    const answered = section.questions.filter((_, idx) => 
+      responses[`${currentSection}-${idx}`] !== undefined
+    ).length;
+    return answered === section.questions.length;
+  };
+
+  if (showResults) {
+    return <div className="min-h-screen bg-gray-50 p-2 sm:p-6">{renderResults()}</div>;
+  }
+
+  // Úvodná stránka s informovaným súhlasom
+  if (showIntro) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+        <div className="max-w-3xl mx-auto">
+          <div className="bg-white rounded-xl shadow-lg p-8">
+            <h1 className="text-3xl font-bold text-gray-800 mb-6 text-center">
+              Dotazník morálneho správania, odolnosti a emocionálnej stability
+            </h1>
+            
+            <div className="prose prose-lg max-w-none mb-8 text-gray-700 leading-relaxed">
+              <p className="mb-4">
+                Dobrý deň! Volám sa Claudia Bartová, som študentkou 2. ročníka magisterského stupňa psychológie a momentálne pracujem na diplomovej práci. Týmto smerom Vás chcem poprosiť o vyplnenie môjho dotazníka zaoberajúceho sa morálnym správaním, odolnosťou a emocionálnou stabilitou.
+              </p>
+              
+              <p className="mb-4">
+                Účasť vo výskume je určená pre respondentov <strong>vo veku nad 18 rokov</strong> a svojou účasťou dobrovoľne dávate informovaný súhlas na spracovanie dát. Približný čas vyplnenia dotazníku je <strong>15 minút</strong> a po jeho vyplnení sa Vám <strong>na záver zobrazí aj vyhodnotenie</strong> Vašich vlastností, ktoré tento dotazník meria. Vyhodnotenie má výlučne <strong>informatívny a výskumný charakter</strong>. Nejde o psychologickú diagnostiku, hodnotenie osobnosti ani morálnej hodnoty človeka. Výsledky odrážajú Vaše odpovede v tomto dotazníku a môžu byť ovplyvnené aktuálnym rozpoložením alebo kontextom vyplnenia. Nepredstavujú absolútne výsledky ani <strong>kritéria pre určenie klinické alebo poradenské účely</strong>. Niektoré otázky alebo výsledky môžu viesť k zamysleniu nad vlastným prežívaním alebo správaním. Ak by vo Vás dotazník vyvolal nepohodu, odporúčame obrátiť sa na odborníkov v oblasti duševného zdravia, ako napríklad <a href="https://ipcko.sk/" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">IPčko</a>.
+              </p>
+              
+              <p className="mb-4">
+                Všetky vaše odpovede sú <strong>anonymné</strong> a použité len na účely diplomovej práce, ukončenie vypĺňania dotazníka je možné kedykoľvek. Odpovedajte prosím pravdivo, žiadna z odpovedí nie je nesprávna.
+              </p>
+              
+              <p className="mb-6">
+                V prípade akýchkoľvek otázok môžete kontaktovať mňa, na e-mailovej adrese <a href="mailto:claudiabartova@gmail.com" className="text-blue-600 hover:underline">claudiabartova@gmail.com</a>, alebo môjho školiteľa, na e-mailovej adrese <a href="mailto:filip.uhro@gmail.com" className="text-blue-600 hover:underline">filip.uhro@gmail.com</a>.
+              </p>
+              
+              <p className="font-semibold text-gray-800">
+                Ďakujem za zapojenie sa do výskumu a pomoc pri mojej diplomovej práci.
+              </p>
+            </div>
+            
+            <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-6 mb-6">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="consent"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-1 w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                />
+                <label htmlFor="consent" className="text-gray-800 font-medium cursor-pointer">
+                  Súhlasím s anonymným spracovaním dát dotazníka pre účely výskumu.
+                </label>
+              </div>
+            </div>
+            
+            <button
+              onClick={() => {
+                setShowIntro(false);
+                setShowDemographics(true);
+              }}
+              disabled={!consent}
+              className={`w-full py-4 rounded-lg font-semibold text-lg transition-all ${
+                consent 
+                  ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md hover:shadow-lg' 
+                  : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+              }`}
+            >
+              {consent ? 'Pokračovať' : 'Prosím, potvrďte súhlas'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Stránka demografických údajov
+  if (showDemographics) {
+    const canProceedDemo = () => {
+      return demographics.age && 
+             demographics.gender && 
+             demographics.education && 
+             demographics.socialStatus &&
+             demographics.religious;
+    };
+
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+        <div className="max-w-3xl mx-auto">
+          <div className="bg-white rounded-xl shadow-lg p-8">
+            <h1 className="text-3xl font-bold text-gray-800 mb-2 text-center">
+              Demografické údaje
+            </h1>
+            <p className="text-gray-600 text-center mb-8">
+              V tejto časti, prosím vyplňte údaje o Vás.
+            </p>
+            
+            <div className="space-y-6">
+              {/* Vek */}
+              <div>
+                <label className="block text-gray-700 font-semibold mb-2">
+                  1. Aký je Váš vek? (uvádzajte číslom)
+                </label>
+                <input
+                  type="number"
+                  min="18"
+                  max="120"
+                  value={demographics.age}
+                  onChange={(e) => setDemographics({...demographics, age: e.target.value})}
+                  placeholder="Napríklad: 25"
+                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+
+              {/* Pohlavie */}
+              <div>
+                <label className="block text-gray-700 font-semibold mb-3">
+                  2. Som...
+                </label>
+                <div className="space-y-2">
+                  <label className="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-blue-50 transition-colors">
+                    <input
+                      type="radio"
+                      name="gender"
+                      value="muž"
+                      checked={demographics.gender === 'muž'}
+                      onChange={(e) => setDemographics({...demographics, gender: e.target.value})}
+                      className="w-5 h-5 text-blue-600"
+                    />
+                    <span className="ml-3 text-gray-700">Muž</span>
+                  </label>
+                  <label className="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-blue-50 transition-colors">
+                    <input
+                      type="radio"
+                      name="gender"
+                      value="žena"
+                      checked={demographics.gender === 'žena'}
+                      onChange={(e) => setDemographics({...demographics, gender: e.target.value})}
+                      className="w-5 h-5 text-blue-600"
+                    />
+                    <span className="ml-3 text-gray-700">Žena</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Vzdelanie */}
+              <div>
+                <label className="block text-gray-700 font-semibold mb-3">
+                  3. Aké je Vaše najvyššie dosiahnuté vzdelanie?
+                </label>
+                <div className="space-y-2">
+                  {[
+                    'Základné vzdelanie',
+                    'Stredoškolské vzdelanie bez maturity',
+                    'Stredoškolské vzdelanie s maturitou',
+                    'Vysokoškolské vzdelanie I. stupňa',
+                    'Vysokoškolské vzdelanie II. stupňa',
+                    'Vysokoškolské vzdelanie III. stupňa'
+                  ].map((option) => (
+                    <label key={option} className="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-blue-50 transition-colors">
+                      <input
+                        type="radio"
+                        name="education"
+                        value={option}
+                        checked={demographics.education === option}
+                        onChange={(e) => setDemographics({...demographics, education: e.target.value})}
+                        className="w-5 h-5 text-blue-600"
+                      />
+                      <span className="ml-3 text-gray-700">{option}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Sociálny status */}
+              <div>
+                <label className="block text-gray-700 font-semibold mb-3">
+                  4. Aktuálne som...
+                </label>
+                <div className="space-y-2">
+                  {[
+                    'Študent/ka',
+                    'Zamestnaný/á',
+                    'Nezamestnaný/á',
+                    'Na materskej/rodičovskej dovolenke',
+                    'Na dôchodku'
+                  ].map((option) => (
+                    <label key={option} className="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-blue-50 transition-colors">
+                      <input
+                        type="radio"
+                        name="socialStatus"
+                        value={option}
+                        checked={demographics.socialStatus === option}
+                        onChange={(e) => setDemographics({...demographics, socialStatus: e.target.value})}
+                        className="w-5 h-5 text-blue-600"
+                      />
+                      <span className="ml-3 text-gray-700">{option}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Viera */}
+              <div>
+                <label className="block text-gray-700 font-semibold mb-3">
+                  5. Aké je Vaše vierovyznanie?
+                </label>
+                <div className="space-y-2">
+                  {[
+                    'Rímskokatolícke',
+                    'Gréckokatolícke',
+                    'Evanjelické',
+                    'Pravoslávne',
+                    'Som veriaci/á bez vyznania - verím v Boha, no nehlásim sa k žiadnej cirkvi',
+                    'Som ateista/ateistka',
+                    'Iné'
+                  ].map((option) => (
+                    <label key={option} className="flex items-center p-3 border-2 rounded-lg cursor-pointer hover:bg-blue-50 transition-colors">
+                      <input
+                        type="radio"
+                        name="religious"
+                        value={option}
+                        checked={demographics.religious === option}
+                        onChange={(e) => setDemographics({...demographics, religious: e.target.value})}
+                        className="w-5 h-5 text-blue-600"
+                      />
+                      <span className="ml-3 text-gray-700 text-sm sm:text-base">{option}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 flex gap-4">
+              <button
+                onClick={() => {
+                  setShowDemographics(false);
+                  setShowIntro(true);
+                }}
+                className="px-6 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 font-semibold"
+              >
+                Späť
+              </button>
+              
+              <button
+                onClick={() => {
+                  setShowDemographics(false);
+                  // Scroll na vrch pri prechode na dotazník
+                  setTimeout(() => {
+                    window.scrollTo(0, 0);
+                  }, 0);
+                  setTimeout(() => {
+                    window.scrollTo(0, 0);
+                  }, 100);
+                }}
+                disabled={!canProceedDemo()}
+                className={`flex-1 py-3 rounded-lg font-semibold text-lg transition-all ${
+                  canProceedDemo()
+                    ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md hover:shadow-lg'
+                    : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                }`}
+              >
+                {canProceedDemo() ? 'Začať dotazník' : 'Prosím, vyplňte všetky údaje'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Progress bar */}
+      <div className="sticky top-0 z-50 bg-white shadow-md">
+        <div className="max-w-4xl mx-auto px-2 sm:px-6 py-3">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs sm:text-sm font-semibold text-gray-700">
+              Časť {currentSection + 1} z {sections.length}
+            </span>
+            <span className="text-xs sm:text-sm font-semibold text-blue-600">
+              {(() => {
+                const totalQuestions = sections.reduce((sum, section) => sum + section.questions.length, 0);
+                const answeredQuestions = Object.keys(responses).length;
+                const percentage = Math.round((answeredQuestions / totalQuestions) * 100);
+                return `${percentage}% dokončené`;
+              })()}
+            </span>
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-2.5">
+            <div 
+              className="bg-gradient-to-r from-blue-500 to-green-500 h-2.5 rounded-full transition-all duration-500"
+              style={{
+                width: `${(() => {
+                  const totalQuestions = sections.reduce((sum, section) => sum + section.questions.length, 0);
+                  const answeredQuestions = Object.keys(responses).length;
+                  return Math.round((answeredQuestions / totalQuestions) * 100);
+                })()}%`
+              }}
+            />
+          </div>
+        </div>
+      </div>
+      
+      <div className="p-2 sm:p-6">
+        <div className="max-w-4xl mx-auto" key={`section-${currentSection}`}>
+          <div className="mb-4 sm:mb-6" id="questions-container">
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 px-2">Dotazník morálneho správania, odolnosti a emocionálnej stability</h1>
+          </div>
+
+        {renderSection()}
+
+        <div className="flex gap-2 sm:gap-4 mt-6 sm:mt-8">
+          {currentSection > 0 && (
+            <button
+              onClick={() => {
+                setCurrentSection(currentSection - 1);
+                requestAnimationFrame(() => {
+                  window.scrollTo(0, 0);
+                  requestAnimationFrame(() => {
+                    window.scrollTo(0, 0);
+                  });
+                });
+              }}
+              className="flex items-center gap-1 sm:gap-2 px-4 sm:px-6 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 text-sm sm:text-base"
+            >
+              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+              Späť
+            </button>
+          )}
+          
+          {currentSection < sections.length - 1 && (
+            <button
+              onClick={() => {
+                setCurrentSection(currentSection + 1);
+                requestAnimationFrame(() => {
+                  window.scrollTo(0, 0);
+                  requestAnimationFrame(() => {
+                    window.scrollTo(0, 0);
+                  });
+                });
+              }}
+              disabled={!canProceed()}
+              className={`flex items-center gap-1 sm:gap-2 px-4 sm:px-6 py-3 rounded-lg ml-auto text-sm sm:text-base ${
+                canProceed() ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+              }`}
+            >
+              Ďalej
+              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+          )}
+          
+          {currentSection === sections.length - 1 && (
+            <button
+              onClick={() => {
+                setShowResults(true);
+                // Scroll na vrch pri zobrazení výsledkov
+                setTimeout(() => {
+                  window.scrollTo(0, 0);
+                }, 0);
+                setTimeout(() => {
+                  window.scrollTo(0, 0);
+                }, 100);
+              }}
+              disabled={!canProceed()}
+              className={`flex items-center gap-1 sm:gap-2 px-4 sm:px-6 py-3 rounded-lg ml-auto text-sm sm:text-base ${
+                canProceed() ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4 sm:w-5 sm:h-5" />
+              Zobraziť výsledky
+            </button>
+          )}
+        </div>
+
+        <div className="mt-4 sm:mt-6 text-center text-xs sm:text-sm text-gray-500">
+          {canProceed() ? (
+            <span className="text-green-600 font-semibold">✓ Všetky otázky zodpovedané</span>
+          ) : (
+            <span>Prosím zodpovedajte všetky otázky pred pokračovaním</span>
+          )}
+        </div>
+      </div>
+      </div>
+    </div>
+  );
+};
+
+export default ComprehensiveQuestionnaire;
